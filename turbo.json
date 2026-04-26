@@ -1,6 +1,24 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
+  "globalEnv": [
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "RESEND_API_KEY",
+    "RESEND_FROM_EMAIL",
+    "YAANSETU_APEX_A_RECORD",
+    "YAANSETU_CNAME_RECORD",
+    "AI_PROVIDER",
+    "AI_MODEL",
+    "AI_BASE_URL",
+    "AI_API_KEY",
+    "GOOGLE_API_KEY",
+    "LOCAL_LLM_BASE_URL",
+    "LOCAL_LLM_API_KEY",
+    "OPENAI_API_KEY",
+    "OPENAI_MODEL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

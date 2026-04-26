@@ -1,0 +1,45 @@
+import type { NextConfig } from "next";
+
+function getSupabaseHostname() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+  if (!supabaseUrl || supabaseUrl === "your_project_url") {
+    return undefined;
+  }
+
+  try {
+    return new URL(supabaseUrl).hostname;
+  } catch {
+    return undefined;
+  }
+}
+
+const supabaseHostname = getSupabaseHostname();
+
+const nextConfig: NextConfig = {
+  transpilePackages: ["@repo/ui", "@repo/db"],
+  allowedDevOrigins: ["192.168.1.152"],
+  images: supabaseHostname
+    ? {
+        remotePatterns: [
+          {
+            protocol: "https",
+            hostname: supabaseHostname,
+            pathname: "/storage/v1/object/public/vehicle-photos/**",
+          },
+          {
+            protocol: "https",
+            hostname: supabaseHostname,
+            pathname: "/storage/v1/render/image/public/vehicle-photos/**",
+          },
+          {
+            protocol: "https",
+            hostname: supabaseHostname,
+            pathname: "/storage/v1/object/public/brand-assets/**",
+          },
+        ],
+      }
+    : undefined,
+};
+
+export default nextConfig;

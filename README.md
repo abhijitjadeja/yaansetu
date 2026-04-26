@@ -1,159 +1,147 @@
-# Turborepo starter
+# Yaansetu
 
-This Turborepo starter is maintained by the Turborepo core team.
+Yaansetu is a pnpm + Turborepo monorepo with two Next.js apps:
 
-## Using this example
+- `apps/storefront`: the public dealership storefront
+- `apps/admin`: the internal dealer admin app
 
-Run the following command:
+It also includes shared workspace packages:
 
-```sh
-npx create-turbo@latest
-```
+- `packages/db`: shared Supabase client helpers, domain constants, and server-side utility functions
+- `packages/ui`: shared UI helpers for logo presets
+- `packages/eslint-config`
+- `packages/typescript-config`
 
-## What's inside?
+## Architecture
 
-This Turborepo includes the following packages/apps:
+The database is not part of this repository and is not deployed to Vercel.
 
-### Apps and Packages
+This repo uses Supabase as an external backend for:
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+- Postgres data
+- Auth
+- Storage for vehicle photos and brand assets
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+`packages/db` is only a shared TypeScript package. It wraps access to Supabase and exports shared helpers. There is no local database service to deploy from this repo.
 
-### Utilities
+## Local Development
 
-This Turborepo has some additional tools already setup for you:
+Requirements:
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+- Node.js 18+
+- pnpm 9
+- a Supabase project with the required tables, auth, and storage buckets
 
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+Install dependencies:
 
 ```sh
-cd my-turborepo
-turbo build
+pnpm install
 ```
 
-Without global `turbo`, use your package manager:
+Run both apps:
 
 ```sh
-cd my-turborepo
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
+pnpm dev
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Useful commands:
 
 ```sh
-turbo build --filter=docs
+pnpm check-types
+pnpm lint
+pnpm build
 ```
 
-Without global `turbo`:
+## Required Environment Variables
 
-```sh
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-```
+Shared:
 
-### Develop
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
 
-To develop all apps and packages, run the following command:
+Storefront email:
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+- `RESEND_API_KEY`
+- `RESEND_FROM_EMAIL`
 
-```sh
-cd my-turborepo
-turbo dev
-```
+Admin AI generation:
 
-Without global `turbo`, use your package manager:
+- `AI_PROVIDER`
+- `AI_MODEL`
+- `AI_BASE_URL`
+- `AI_API_KEY`
+- `GOOGLE_API_KEY`
+- `LOCAL_LLM_BASE_URL`
+- `LOCAL_LLM_API_KEY`
+- `OPENAI_API_KEY`
+- `OPENAI_MODEL`
 
-```sh
-cd my-turborepo
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
+Optional domain UI defaults:
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+- `YAANSETU_APEX_A_RECORD`
+- `YAANSETU_CNAME_RECORD`
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+## Deploying To Vercel
 
-```sh
-turbo dev --filter=web
-```
+Deploy `apps/storefront` and `apps/admin` as two separate Vercel projects connected to the same Git repository.
 
-Without global `turbo`:
+### Storefront project
 
-```sh
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
+- Root Directory: `apps/storefront`
+- Install Command: `pnpm install`
+- Build Command: `pnpm build`
 
-### Remote Caching
+Required environment variables:
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `RESEND_API_KEY`
+- `RESEND_FROM_EMAIL`
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+### Admin project
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
+- Root Directory: `apps/admin`
+- Install Command: `pnpm install`
+- Build Command: `pnpm build`
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+Required environment variables:
 
-```sh
-cd my-turborepo
-turbo login
-```
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
 
-Without global `turbo`, use your package manager:
+Optional AI environment variables:
 
-```sh
-cd my-turborepo
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
-```
+- `AI_PROVIDER`
+- `AI_MODEL`
+- `AI_BASE_URL`
+- `AI_API_KEY`
+- `GOOGLE_API_KEY`
+- `LOCAL_LLM_BASE_URL`
+- `LOCAL_LLM_API_KEY`
+- `OPENAI_API_KEY`
+- `OPENAI_MODEL`
 
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
+Optional domain UI defaults:
 
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
+- `YAANSETU_APEX_A_RECORD`
+- `YAANSETU_CNAME_RECORD`
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+## Database And Storage
 
-```sh
-turbo link
-```
+Vercel does not host your current database layer.
 
-Without global `turbo`:
+You should keep Supabase as the system of record and configure both Vercel projects to talk to the same Supabase project using environment variables.
 
-```sh
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
-```
+Minimum Supabase expectations:
 
-## Useful Links
+- a `dealerships` table
+- an `inventory` table
+- a `leads` table
+- a public `vehicle-photos` storage bucket
+- a public `brand-assets` storage bucket
+- auth configured for the admin experience
 
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+If you want infrastructure-as-code later, the next step would be adding Supabase migrations and setup docs to this repo. That is separate from Vercel deployment.

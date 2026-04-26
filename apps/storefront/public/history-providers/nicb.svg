@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 44" role="img" aria-labelledby="title">
+  <title>NICB VINCheck</title>
+  <rect width="160" height="44" rx="10" fill="#4a148c"/>
+  <text x="80" y="24" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#ffffff">NICB</text>
+  <text x="80" y="36" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="600" fill="#e9d5ff">VINCheck</text>
+</svg>
