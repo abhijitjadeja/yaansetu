@@ -46,6 +46,15 @@ export async function saveVehicle(formData: InventoryVehicleInput) {
         accident_count: parsedVehicle.data.accident_count ?? null,
         owner_count: parsedVehicle.data.owner_count ?? null,
         usage_type: parsedVehicle.data.usage_type ?? null,
+        ev_range_miles: parsedVehicle.data.is_electric
+          ? (parsedVehicle.data.ev_range_miles ?? null)
+          : null,
+        battery_capacity_kwh: parsedVehicle.data.is_electric
+          ? (parsedVehicle.data.battery_capacity_kwh ?? null)
+          : null,
+        battery_health_percent: parsedVehicle.data.is_electric
+          ? (parsedVehicle.data.battery_health_percent ?? null)
+          : null,
       },
     ])
     .select();

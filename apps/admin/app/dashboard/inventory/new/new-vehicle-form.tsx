@@ -72,6 +72,10 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
     description: "",
     status: "draft" as InventoryStatus,
     is_featured: false,
+    is_electric: false,
+    ev_range_miles: "",
+    battery_capacity_kwh: "",
+    battery_health_percent: "",
   });
 
   const decodeVin = async (vinNumber: string) => {
@@ -201,6 +205,13 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
     }
 
     setPhotoUrls((current) => current.filter((url) => url !== imageUrl));
+  };
+
+  const setPrimaryPhoto = (imageUrl: string) => {
+    setPhotoUrls((current) => [
+      imageUrl,
+      ...current.filter((url) => url !== imageUrl),
+    ]);
   };
 
   const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -548,6 +559,116 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
+                  <label className="flex items-start justify-between gap-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-4">
+                    <span>
+                      <span className="block text-sm font-bold text-slate-900">
+                        Electric Vehicle
+                      </span>
+                      <span className="mt-1 block text-sm text-slate-500">
+                        Add EV-specific range and battery details for this listing.
+                      </span>
+                    </span>
+                    <span className="relative mt-1 inline-flex h-7 w-12 shrink-0 items-center">
+                      <input
+                        type="checkbox"
+                        checked={vehicleData.is_electric}
+                        onChange={(e) =>
+                          setVehicleData((current) => ({
+                            ...current,
+                            is_electric: e.target.checked,
+                          }))
+                        }
+                        className="peer sr-only"
+                        aria-label="Electric Vehicle"
+                      />
+                      <span className="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-emerald-600" />
+                      <span className="absolute left-1 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
+                    </span>
+                  </label>
+                </div>
+                {vehicleData.is_electric ? (
+                  <section className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-600">
+                        EV Specifications
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">
+                          Range
+                        </p>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            min="0"
+                            value={vehicleData.ev_range_miles}
+                            onChange={(e) =>
+                              setVehicleData((current) => ({
+                                ...current,
+                                ev_range_miles: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white p-4 pr-16 font-medium text-slate-900 outline-none focus:border-blue-500"
+                            placeholder="0"
+                          />
+                          <span className="absolute right-4 top-4 text-sm font-bold text-slate-400">
+                            Miles
+                          </span>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">
+                          Battery Capacity
+                        </p>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={vehicleData.battery_capacity_kwh}
+                            onChange={(e) =>
+                              setVehicleData((current) => ({
+                                ...current,
+                                battery_capacity_kwh: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white p-4 pr-14 font-medium text-slate-900 outline-none focus:border-blue-500"
+                            placeholder="0"
+                          />
+                          <span className="absolute right-4 top-4 text-sm font-bold text-slate-400">
+                            kWh
+                          </span>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">
+                          Battery Health
+                        </p>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={vehicleData.battery_health_percent}
+                            onChange={(e) =>
+                              setVehicleData((current) => ({
+                                ...current,
+                                battery_health_percent: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white p-4 pr-12 font-medium text-slate-900 outline-none focus:border-blue-500"
+                            placeholder="100"
+                          />
+                          <span className="absolute right-4 top-4 text-sm font-bold text-slate-400">
+                            %
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+                <div className="space-y-2 md:col-span-2">
                   <p className="text-[10px] font-bold uppercase text-slate-400">History Report URL</p>
                   <input
                     type="url"
@@ -732,14 +853,29 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
                           className="h-44 w-full object-cover"
                         />
                         <div className="p-4">
-                          <button
-                            type="button"
-                            onClick={() => void removePhoto(imageUrl)}
-                            className="inline-flex items-center gap-2 rounded-2xl bg-rose-50 px-4 py-2 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-100"
-                          >
-                            <Trash2 size={16} />
-                            Remove Photo
-                          </button>
+                          <div className="flex flex-wrap gap-2">
+                            {index === 0 ? (
+                              <span className="inline-flex items-center justify-center rounded-2xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700">
+                                Main Photo
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setPrimaryPhoto(imageUrl)}
+                                className="inline-flex items-center justify-center rounded-2xl bg-blue-50 px-4 py-2 text-sm font-bold text-blue-600 transition-colors hover:bg-blue-100"
+                              >
+                                Make Main
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void removePhoto(imageUrl)}
+                              className="inline-flex items-center gap-2 rounded-2xl bg-rose-50 px-4 py-2 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-100"
+                            >
+                              <Trash2 size={16} />
+                              Remove Photo
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}

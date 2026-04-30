@@ -71,6 +71,10 @@ export type InventoryVehicle = {
   images: string[] | null;
   stock_number: string | null;
   is_featured: boolean | null;
+  is_electric: boolean | null;
+  ev_range_miles: number | null;
+  battery_capacity_kwh: number | null;
+  battery_health_percent: number | null;
 };
 
 export async function getDealershipBySlug(slug: string): Promise<Dealership> {
@@ -215,7 +219,7 @@ export async function getDealerInventory(dealerId: string): Promise<InventoryVeh
   const { data, error } = await supabase
     .from("inventory")
     .select(
-      "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured",
+      "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent",
     )
     .eq("dealer_id", dealerId)
     .in("status", ["available", "pending"])
@@ -230,7 +234,7 @@ export async function getDealerInventory(dealerId: string): Promise<InventoryVeh
 
 export async function getDealerFeaturedInventory(dealerId: string): Promise<InventoryVehicle[]> {
   const featuredSelection =
-    "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured";
+    "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent";
 
   const { data: featured, error: featuredError } = await supabase
     .from("inventory")
@@ -268,7 +272,7 @@ export async function getDealerVehicleByVin(
   const { data, error } = await supabase
     .from("inventory")
     .select(
-      "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured",
+      "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent",
     )
     .eq("dealer_id", dealerId)
     .in("status", ["available", "pending"])
@@ -337,6 +341,89 @@ export function formatVehicleHistorySummary(vehicle: Pick<InventoryVehicle, "acc
   }
 
   return parts.join(", ");
+}
+
+function toFiniteNumber(value: number | string | null | undefined) {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  if (typeof value === "string" && value.trim() !== "") {
+    const numericValue = Number(value);
+    return Number.isFinite(numericValue) ? numericValue : null;
+  }
+
+  return null;
+}
+
+export function formatEvRange(rangeMiles: number | null | undefined) {
+  const value = toFiniteNumber(rangeMiles);
+  if (value === null) {
+    return null;
+  }
+
+  return `${new Intl.NumberFormat("en-US").format(value)} mi range`;
+}
+
+export function formatBatteryCapacity(kwh: number | null | undefined) {
+  const value = toFiniteNumber(kwh);
+  if (value === null) {
+    return null;
+  }
+
+  return `${new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: value % 1 === 0 ? 0 : 1,
+  }).format(value)} kWh battery`;
+}
+
+export function formatBatteryHealth(percent: number | null | undefined) {
+  const value = toFiniteNumber(percent);
+  if (value === null) {
+    return null;
+  }
+
+  return `${new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: value % 1 === 0 ? 0 : 1,
+  }).format(value)}% battery health`;
+}
+
+export function formatEfficiencyLabel(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return null;
+  }
+
+  if (/\bmpg(e)?\b/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  return `${trimmed} MPG`;
+}
+
+export function isElectricVehicle(vehicle: Pick<InventoryVehicle, "is_electric" | "model" | "trim" | "engine" | "ev_range_miles" | "battery_capacity_kwh" | "battery_health_percent">) {
+  if (vehicle.is_electric) {
+    return true;
+  }
+
+  if (
+    vehicle.ev_range_miles !== null ||
+    vehicle.battery_capacity_kwh !== null ||
+    vehicle.battery_health_percent !== null
+  ) {
+    return true;
+  }
+
+  const searchText = [vehicle.model, vehicle.trim, vehicle.engine]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  return /\bev\b|\belectric\b|e-tron|ioniq|leaf|bolt|tesla/.test(searchText);
 }
 
 export function getVehicleCardImage(imageUrl: string | null | undefined) {

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 
 import { inventoryUpdateSchema } from "./schema";
-import { buildPhotoPath, getStoragePathFromPublicUrl } from "./photo-path";
+import { getStoragePathFromPublicUrl } from "./photo-path";
 
 function parseVehicleId(formData: FormData) {
   return String(formData.get("id") ?? "").trim();
@@ -52,6 +52,55 @@ async function getOwnedVehicle(supabase: Awaited<ReturnType<typeof createClient>
   }
 
   return vehicle;
+}
+
+type AppendVehiclePhotoUrlsInput = {
+  id: string;
+  imageUrls: string[];
+};
+
+export async function appendVehiclePhotoUrls(input: AppendVehiclePhotoUrlsInput) {
+  const { supabase, dealershipId } = await getDealershipId();
+  const id = String(input.id ?? "").trim();
+  const imageUrls = Array.isArray(input.imageUrls)
+    ? input.imageUrls.filter((imageUrl) => {
+        try {
+          new URL(imageUrl);
+          return true;
+        } catch {
+          return false;
+        }
+      })
+    : [];
+
+  if (!id) {
+    return { error: "Vehicle id is required." };
+  }
+
+  if (imageUrls.length === 0) {
+    return { error: "Select at least one photo to upload." };
+  }
+
+  const vehicle = await getOwnedVehicle(supabase, dealershipId, id);
+  const existingImages = Array.isArray(vehicle.images) ? vehicle.images.filter(Boolean) : [];
+  const nextImages = [...existingImages, ...imageUrls];
+
+  const { error: updateError } = await supabase
+    .from("inventory")
+    .update({
+      images: nextImages,
+    })
+    .eq("id", id)
+    .eq("dealer_id", dealershipId);
+
+  if (updateError) {
+    return { error: updateError.message };
+  }
+
+  revalidatePath(`/dashboard/inventory/${id}`);
+  revalidatePath("/dashboard/inventory");
+
+  return { success: true };
 }
 
 export async function updateVehicle(formData: FormData) {
@@ -247,101 +296,6 @@ export async function deleteVehicle(formData: FormData) {
   redirect("/dashboard/inventory");
 }
 
-export async function uploadVehiclePhotos(formData: FormData) {
-  const { supabase, dealershipId } = await getDealershipId();
-
-  const id = parseVehicleId(formData);
-
-  if (!id) {
-    redirect(`/dashboard/inventory?error=${encodeURIComponent("Vehicle id is required.")}`);
-  }
-
-  const vehicle = await getOwnedVehicle(supabase, dealershipId, id);
-  const files = formData
-    .getAll("photos")
-    .filter((value): value is File => value instanceof File && value.size > 0);
-
-  if (files.length === 0) {
-    redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
-        "Select at least one photo to upload.",
-      )}`,
-    );
-  }
-
-  const existingImages = Array.isArray(vehicle.images) ? vehicle.images.filter(Boolean) : [];
-  const uploadedUrls: string[] = [];
-
-  for (const file of files) {
-    if (!file.type.startsWith("image/")) {
-      redirect(
-        `/dashboard/inventory/${id}?error=${encodeURIComponent(
-          `${file.name} is not a supported image file.`,
-        )}`,
-      );
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      redirect(
-        `/dashboard/inventory/${id}?error=${encodeURIComponent(
-          `${file.name} exceeds the 10MB upload limit.`,
-        )}`,
-      );
-    }
-
-    const filePath = buildPhotoPath(dealershipId, vehicle.vin, file.name);
-    const fileBuffer = Buffer.from(await file.arrayBuffer());
-
-    const { error: uploadError } = await supabase.storage
-      .from("vehicle-photos")
-      .upload(filePath, fileBuffer, {
-        contentType: file.type,
-        upsert: false,
-      });
-
-    if (uploadError) {
-      redirect(`/dashboard/inventory/${id}?error=${encodeURIComponent(uploadError.message)}`);
-    }
-
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from("vehicle-photos").getPublicUrl(filePath);
-
-    uploadedUrls.push(publicUrl);
-  }
-
-  const { error: updateError } = await supabase
-    .from("inventory")
-    .update({
-      images: [...existingImages, ...uploadedUrls],
-    })
-    .eq("id", id)
-    .eq("dealer_id", dealershipId);
-
-  if (updateError) {
-    redirect(`/dashboard/inventory/${id}?error=${encodeURIComponent(updateError.message)}`);
-  }
-
-  const { count: uploadUpdateCount } = await supabase
-    .from("inventory")
-    .select("id", { count: "exact", head: true })
-    .eq("id", id)
-    .eq("dealer_id", dealershipId)
-    .contains("images", uploadedUrls);
-
-  if (!uploadUpdateCount) {
-    redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
-        "Photo upload completed, but the vehicle record did not update correctly.",
-      )}`,
-    );
-  }
-
-  revalidatePath(`/dashboard/inventory/${id}`);
-  revalidatePath("/dashboard/inventory");
-  redirect(`/dashboard/inventory/${id}`);
-}
-
 export async function deleteVehiclePhoto(formData: FormData) {
   const { supabase, dealershipId } = await getDealershipId();
 
@@ -414,5 +368,59 @@ export async function deleteVehiclePhoto(formData: FormData) {
 
   revalidatePath(`/dashboard/inventory/${id}`);
   revalidatePath("/dashboard/inventory");
+  redirect(`/dashboard/inventory/${id}`);
+}
+
+export async function setVehiclePrimaryPhoto(formData: FormData) {
+  const { supabase, dealershipId, dealershipSlug } = await getDealershipId();
+
+  const id = parseVehicleId(formData);
+  const imageUrl = String(formData.get("imageUrl") ?? "").trim();
+
+  if (!id || !imageUrl) {
+    redirect(
+      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+        "Primary photo update requires a vehicle and image url.",
+      )}`,
+    );
+  }
+
+  const vehicle = await getOwnedVehicle(supabase, dealershipId, id);
+  const currentImages = Array.isArray(vehicle.images) ? vehicle.images.filter(Boolean) : [];
+
+  if (!currentImages.includes(imageUrl)) {
+    redirect(
+      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+        "Photo was not found on this vehicle.",
+      )}`,
+    );
+  }
+
+  if (currentImages[0] === imageUrl) {
+    redirect(`/dashboard/inventory/${id}`);
+  }
+
+  const nextImages = [
+    imageUrl,
+    ...currentImages.filter((image) => image !== imageUrl),
+  ];
+
+  const { error: updateError } = await supabase
+    .from("inventory")
+    .update({ images: nextImages })
+    .eq("id", id)
+    .eq("dealer_id", dealershipId);
+
+  if (updateError) {
+    redirect(`/dashboard/inventory/${id}?error=${encodeURIComponent(updateError.message)}`);
+  }
+
+  revalidatePath(`/dashboard/inventory/${id}`);
+  revalidatePath("/dashboard/inventory");
+  if (dealershipSlug) {
+    revalidatePath(`/${dealershipSlug}`);
+    revalidatePath(`/${dealershipSlug}/inventory`);
+    revalidatePath(`/${dealershipSlug}/inventory/${encodeURIComponent(vehicle.vin)}`);
+  }
   redirect(`/dashboard/inventory/${id}`);
 }

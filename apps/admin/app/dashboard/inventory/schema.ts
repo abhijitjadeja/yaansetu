@@ -26,6 +26,23 @@ const optionalPositiveCount = () =>
     z.coerce.number().int("Must be a whole number.").min(1, "Must be at least 1.").optional(),
   );
 
+const optionalDecimal = (minimum: number, message: string) =>
+  z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().min(minimum, message).optional(),
+  );
+
+const optionalPercentage = () =>
+  z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number()
+      .int("Must be a whole number.")
+      .min(1, "Battery health must be at least 1%.")
+      .max(100, "Battery health cannot be more than 100%.")
+      .optional(),
+  );
+
 const optionalTimestamp = () =>
   z.preprocess(
     emptyToUndefined,
@@ -80,6 +97,10 @@ export const inventoryVehicleSchema = z.object({
   description: optionalText(),
   status: z.enum(["draft", "available", "pending", "sold"]).default("draft"),
   is_featured: checkboxBoolean.default(false),
+  is_electric: checkboxBoolean.default(false),
+  ev_range_miles: optionalNumber(),
+  battery_capacity_kwh: optionalDecimal(0, "Battery capacity must be zero or greater."),
+  battery_health_percent: optionalPercentage(),
   images: z.array(z.url("Image url is invalid.")).default([]),
   raw_vpic_data: z.unknown().default({}),
 });

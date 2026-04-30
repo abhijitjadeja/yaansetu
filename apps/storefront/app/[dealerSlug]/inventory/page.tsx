@@ -1,13 +1,18 @@
 import Link from "next/link";
 
 import {
+  formatBatteryCapacity,
+  formatBatteryHealth,
   formatCurrency,
+  formatEfficiencyLabel,
+  formatEvRange,
   formatVehicleHistorySummary,
   formatMileage,
   getBrandThemeStyle,
   getDealershipBySlug,
   getDealerInventory,
   getVehicleCardImage,
+  isElectricVehicle,
 } from "../../storefront-data";
 import { StoreTopbar } from "../store-topbar";
 import Image from "next/image";
@@ -46,22 +51,30 @@ export default async function DealerInventoryPage({
               const imageUrl = getVehicleCardImage(vehicle.images?.[0]);
               const vehicleSubtitle = [vehicle.trim, vehicle.transmission].filter(Boolean).join(" ");
               const vehicleTitle = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+              const isEvCard = isElectricVehicle(vehicle);
               const vehicleFacts = [
                 vehicle.mileage !== null ? formatMileage(vehicle.mileage) : null,
                 formatVehicleHistorySummary(vehicle) || null,
-                vehicle.fuel_economy ? `${vehicle.fuel_economy} MPG` : null,
+                isEvCard
+                  ? formatEvRange(vehicle.ev_range_miles) ?? formatEfficiencyLabel(vehicle.fuel_economy)
+                  : formatEfficiencyLabel(vehicle.fuel_economy),
+                isEvCard ? formatBatteryHealth(vehicle.battery_health_percent) : null,
                 vehicle.drivetrain,
                 vehicle.exterior_color,
               ].filter(Boolean);
               const vehicleHighlights = [
-                vehicle.engine,
+                isEvCard ? formatBatteryCapacity(vehicle.battery_capacity_kwh) : vehicle.engine,
+                isEvCard && vehicle.fuel_economy ? `${vehicle.fuel_economy} MPGe` : null,
                 vehicle.interior_color ? `${vehicle.interior_color} interior` : null,
                 vehicle.history_provider_id ? "History report available" : null,
                 vehicle.status === "pending" ? "Pending sale" : null,
               ].filter(Boolean);
 
               return (
-                <article key={vehicle.id} className="vehicle-card vehicle-card--listing">
+                <article
+                  key={vehicle.id}
+                  className={`vehicle-card vehicle-card--listing ${isEvCard ? "vehicle-card--ev" : ""}`}
+                >
                   <div className="vehicle-card-media">
                     {imageUrl ? (
                       <Link href={vehicleHref} aria-label={`View ${vehicle.year} ${vehicle.make} ${vehicle.model}`}>
@@ -78,6 +91,11 @@ export default async function DealerInventoryPage({
                   <div className="vehicle-card-body">
                     <div className="vehicle-listing-header">
                       <div className="vehicle-listing-titleblock">
+                        {isEvCard ? (
+                          <div className="vehicle-badge-row">
+                            <span className="vehicle-badge vehicle-badge--ev">Electric Vehicle</span>
+                          </div>
+                        ) : null}
                         <h2 className="vehicle-title">
                           <Link href={vehicleHref} className="vehicle-title-link">
                             {vehicleTitle}

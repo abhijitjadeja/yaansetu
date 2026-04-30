@@ -9,10 +9,11 @@ import { createClient } from "@/utils/supabase/server";
 import {
   deleteVehicle,
   deleteVehiclePhoto,
+  setVehiclePrimaryPhoto,
   updateVehicle,
-  uploadVehiclePhotos,
 } from "../actions";
 import { GenerateDescriptionButton } from "../generate-description-button";
+import { VehiclePhotoUploader } from "./vehicle-photo-uploader";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +48,15 @@ export default async function InventoryEditPage({
     .eq("owner_id", user.id)
     .single();
 
+  if (!dealership) {
+    notFound();
+  }
+
   const { data: vehicle, error } = await supabase
     .from("inventory")
     .select("*")
     .eq("id", id)
-    .eq("dealer_id", dealership?.id ?? "")
+    .eq("dealer_id", dealership.id)
     .single();
 
   if (error || !vehicle) {
@@ -489,27 +494,11 @@ export default async function InventoryEditPage({
           </p>
         </div>
 
-        <form action={uploadVehiclePhotos} className="mt-6 space-y-4">
-          <input type="hidden" name="id" value={vehicle.id} />
-          <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
-              Add Photos
-            </label>
-            <input
-              type="file"
-              name="photos"
-              accept="image/*"
-              multiple
-              className="block w-full rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-600"
-            />
-          </div>
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center rounded-2xl bg-blue-600 px-5 py-3 font-bold text-white transition-colors hover:bg-blue-700"
-          >
-            Upload Photos
-          </button>
-        </form>
+        <VehiclePhotoUploader
+          dealershipId={dealership.id}
+          vehicleId={vehicle.id}
+          vin={vehicle.vin}
+        />
 
         {Array.isArray(vehicle.images) && vehicle.images.length > 0 ? (
           <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -533,13 +522,28 @@ export default async function InventoryEditPage({
                 <form action={deleteVehiclePhoto} className="p-4">
                   <input type="hidden" name="id" value={vehicle.id} />
                   <input type="hidden" name="imageUrl" value={imageUrl} />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50"
-                  >
-                    <Trash2 size={16} />
-                    Delete Photo
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    {index === 0 ? (
+                      <span className="inline-flex items-center justify-center rounded-2xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700">
+                        Main Photo
+                      </span>
+                    ) : (
+                      <button
+                        formAction={setVehiclePrimaryPhoto}
+                        type="submit"
+                        className="inline-flex items-center justify-center rounded-2xl bg-blue-50 px-4 py-2 text-sm font-bold text-blue-600 transition-colors hover:bg-blue-100"
+                      >
+                        Set as Main Photo
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50"
+                    >
+                      <Trash2 size={16} />
+                      Delete Photo
+                    </button>
+                  </div>
                 </form>
               </div>
             ))}
