@@ -1,17 +1,24 @@
-import { ChevronLeft, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { getVehicleImageUrl, historyProviderOptions } from "@repo/db";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { createClient } from "@/utils/supabase/server";
 
 import {
+  deleteAllVehiclePhotos,
   deleteVehicle,
   deleteVehiclePhoto,
   setVehiclePrimaryPhoto,
   updateVehicle,
 } from "../actions";
+import {
+  InventoryEditorBackLink,
+  InventoryEditorCard,
+  InventoryEditorHeader,
+  InventoryEditorHelperText,
+  InventoryEditorStepLabel,
+} from "../editor-shell";
 import { GenerateDescriptionButton } from "../generate-description-button";
 import { VehiclePhotoUploader } from "./vehicle-photo-uploader";
 
@@ -23,6 +30,7 @@ type InventoryEditPageProps = {
   }>;
   searchParams?: Promise<{
     error?: string;
+    returnTo?: string;
   }>;
 };
 
@@ -63,27 +71,19 @@ export default async function InventoryEditPage({
     notFound();
   }
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <Link
-        href="/dashboard/inventory"
-        className="group flex items-center gap-2 text-sm font-medium text-slate-500 transition-colors hover:text-blue-600"
-      >
-        <ChevronLeft size={18} className="transition-transform group-hover:-translate-x-1" />
-        Back to Inventory
-      </Link>
+  const inventoryReturnHref =
+    typeof query?.returnTo === "string" && query.returnTo.startsWith("/dashboard/inventory")
+      ? query.returnTo
+      : "/dashboard/inventory";
 
-      <header>
-        <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-blue-600">
-          Inventory Editor
-        </p>
-        <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900">
-          Edit {vehicle.year} {vehicle.make} {vehicle.model}
-        </h1>
-        <p className="mt-2 text-slate-500">
-          Update pricing and listing details, or remove this vehicle from your lot.
-        </p>
-      </header>
+  return (
+    <div className="mx-auto max-w-4xl space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <InventoryEditorBackLink href={inventoryReturnHref} />
+      <InventoryEditorHeader
+        eyebrow="Inventory Editor"
+        title={`Edit ${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+        description="Update pricing, listing details, and vehicle media from the same editor flow."
+      />
 
       {query?.error ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-medium text-rose-700">
@@ -94,11 +94,18 @@ export default async function InventoryEditPage({
       <form
         id="vehicle-edit-form"
         action={updateVehicle}
-        className="space-y-8 rounded-[2rem] border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/50"
+        className="space-y-6"
       >
+        <InventoryEditorCard>
         <input type="hidden" name="id" value={vehicle.id} />
+        <input type="hidden" name="returnTo" value={inventoryReturnHref} />
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-8">
+          <div>
+            <InventoryEditorStepLabel accent>
+              Step 1: Vehicle Identification and Status
+            </InventoryEditorStepLabel>
+          <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-2 md:col-span-2">
             <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
               VIN
@@ -159,7 +166,14 @@ export default async function InventoryEditPage({
               </span>
             </label>
           </div>
+          </div>
+          </div>
 
+          <div>
+            <InventoryEditorStepLabel className="mb-4">
+              Step 2: Pricing and Vehicle Details
+            </InventoryEditorStepLabel>
+          <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-2">
             <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
               Make
@@ -356,7 +370,14 @@ export default async function InventoryEditPage({
               className="w-full rounded-2xl border-2 border-slate-100 bg-white p-4 font-bold text-slate-900 outline-none transition-all focus:border-blue-500"
             />
           </div>
+          </div>
+          </div>
 
+          <div>
+            <InventoryEditorStepLabel className="mb-4">
+              Step 3: Marketing and Timing
+            </InventoryEditorStepLabel>
+          <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-2 md:col-span-2">
             <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
               History Report URL
@@ -445,7 +466,8 @@ export default async function InventoryEditPage({
               className="w-full rounded-2xl border-2 border-slate-100 bg-white p-4 font-medium text-slate-900 outline-none transition-all focus:border-blue-500"
             />
           </div>
-        </div>
+          </div>
+          </div>
 
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
           {vehicle.status === "draft" ? (
@@ -479,13 +501,16 @@ export default async function InventoryEditPage({
             </button>
           )}
         </div>
+        <InventoryEditorHelperText>
+          Save draft changes to keep the vehicle hidden, or publish when it is ready for the storefront.
+        </InventoryEditorHelperText>
+        </div>
+        </InventoryEditorCard>
       </form>
 
-      <section className="rounded-[2rem] border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/40">
+      <InventoryEditorCard>
         <div className="flex flex-col gap-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-blue-600">
-            Vehicle Photos
-          </p>
+          <InventoryEditorStepLabel accent className="mb-0">Step 4: Vehicle Photos</InventoryEditorStepLabel>
           <h2 className="text-2xl font-black tracking-tight text-slate-900">
             Upload and manage images
           </h2>
@@ -501,59 +526,94 @@ export default async function InventoryEditPage({
         />
 
         {Array.isArray(vehicle.images) && vehicle.images.length > 0 ? (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {vehicle.images.map((imageUrl: string, index: number) => (
-              <div
-                key={imageUrl}
-                className="overflow-hidden rounded-[1.5rem] border border-slate-200 bg-slate-50"
-              >
-                <Image
-                  src={getVehicleImageUrl(imageUrl, {
-                    width: 960,
-                    height: 720,
-                    quality: 60,
-                    resize: "cover",
-                  })}
-                  alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} photo ${index + 1}`}
-                  width={1200}
-                  height={900}
-                  className="h-56 w-full object-cover"
-                />
-                <form action={deleteVehiclePhoto} className="p-4">
-                  <input type="hidden" name="id" value={vehicle.id} />
-                  <input type="hidden" name="imageUrl" value={imageUrl} />
-                  <div className="flex flex-wrap gap-2">
-                    {index === 0 ? (
-                      <span className="inline-flex items-center justify-center rounded-2xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700">
-                        Main Photo
-                      </span>
-                    ) : (
+          <div className="mt-8 space-y-5">
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {vehicle.images.map((imageUrl: string, index: number) => (
+                <div
+                  key={imageUrl}
+                  className="overflow-hidden rounded-[1.5rem] border border-slate-200 bg-slate-50"
+                >
+                  <Image
+                    src={getVehicleImageUrl(imageUrl, {
+                      width: 960,
+                      height: 720,
+                      quality: 60,
+                      resize: "cover",
+                    })}
+                    alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} photo ${index + 1}`}
+                    width={1200}
+                    height={900}
+                    className="h-56 w-full object-cover"
+                  />
+                  <form action={deleteVehiclePhoto} className="p-4">
+                    <input type="hidden" name="id" value={vehicle.id} />
+                    <input type="hidden" name="imageUrl" value={imageUrl} />
+                    <input type="hidden" name="returnTo" value={inventoryReturnHref} />
+                    <div className="flex flex-wrap gap-2">
+                      {index === 0 ? (
+                        <span className="inline-flex items-center justify-center rounded-2xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700">
+                          Main Photo
+                        </span>
+                      ) : (
+                        <button
+                          formAction={setVehiclePrimaryPhoto}
+                          type="submit"
+                          className="inline-flex items-center justify-center rounded-2xl bg-blue-50 px-4 py-2 text-sm font-bold text-blue-600 transition-colors hover:bg-blue-100"
+                        >
+                          Set as Main Photo
+                        </button>
+                      )}
                       <button
-                        formAction={setVehiclePrimaryPhoto}
                         type="submit"
-                        className="inline-flex items-center justify-center rounded-2xl bg-blue-50 px-4 py-2 text-sm font-bold text-blue-600 transition-colors hover:bg-blue-100"
+                        className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50"
                       >
-                        Set as Main Photo
+                        <Trash2 size={16} />
+                        Delete Photo
                       </button>
-                    )}
-                    <button
-                      type="submit"
-                      className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50"
-                    >
-                      <Trash2 size={16} />
-                      Delete Photo
-                    </button>
-                  </div>
-                </form>
+                    </div>
+                  </form>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-[1.5rem] border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-bold text-rose-900">Clear vehicle gallery</p>
+                <p className="mt-1 text-sm text-rose-700">
+                  Type <span className="font-black lowercase">confirm</span> to remove every uploaded photo for this vehicle in one step.
+                </p>
               </div>
-            ))}
+              <form action={deleteAllVehiclePhotos} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <input type="hidden" name="id" value={vehicle.id} />
+                <input type="hidden" name="returnTo" value={inventoryReturnHref} />
+                <div className="space-y-2">
+                  <label className="text-[11px] font-bold uppercase tracking-widest text-rose-700">
+                    Type Confirm
+                  </label>
+                  <input
+                    name="confirmText"
+                    placeholder="confirm"
+                    autoComplete="off"
+                    className="w-full rounded-2xl border-2 border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition-all focus:border-rose-500 sm:w-40"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-rose-600 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-rose-700"
+                >
+                  <Trash2 size={16} />
+                  Delete All Photos
+                </button>
+              </form>
+            </div>
           </div>
         ) : (
           <div className="mt-8 rounded-[1.5rem] border border-dashed border-slate-200 bg-slate-50 px-5 py-10 text-center text-sm font-medium text-slate-500">
             No photos uploaded yet.
           </div>
         )}
-      </section>
+      </InventoryEditorCard>
 
       <form
         id="delete"
@@ -561,6 +621,10 @@ export default async function InventoryEditPage({
         className="rounded-[2rem] border border-rose-200 bg-rose-50 p-6"
       >
         <input type="hidden" name="id" value={vehicle.id} />
+        <input type="hidden" name="returnTo" value={inventoryReturnHref} />
+        <InventoryEditorStepLabel accent className="mb-3 text-rose-700">
+          Step 5: Remove Vehicle
+        </InventoryEditorStepLabel>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-black text-rose-900">Remove this vehicle</h2>
@@ -591,6 +655,10 @@ export default async function InventoryEditPage({
           </button>
         </div>
       </form>
+
+      <div className="pt-2">
+        <InventoryEditorBackLink href={inventoryReturnHref} />
+      </div>
     </div>
   );
 }

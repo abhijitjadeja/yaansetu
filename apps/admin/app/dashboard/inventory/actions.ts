@@ -12,6 +12,11 @@ function parseVehicleId(formData: FormData) {
   return String(formData.get("id") ?? "").trim();
 }
 
+function parseInventoryReturnTo(formData: FormData) {
+  const returnTo = String(formData.get("returnTo") ?? "").trim();
+  return returnTo.startsWith("/dashboard/inventory") ? returnTo : "/dashboard/inventory";
+}
+
 async function getDealershipId() {
   const supabase = await createClient();
   const {
@@ -107,6 +112,7 @@ export async function updateVehicle(formData: FormData) {
   const { supabase, dealershipId } = await getDealershipId();
 
   const id = parseVehicleId(formData);
+  const returnTo = parseInventoryReturnTo(formData);
   const parsedVehicle = inventoryUpdateSchema.safeParse({
     id,
     vin: formData.get("vin"),
@@ -141,7 +147,7 @@ export async function updateVehicle(formData: FormData) {
 
   if (!parsedVehicle.success) {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         parsedVehicle.error.issues[0]?.message ?? "Vehicle details are invalid.",
       )}`,
     );
@@ -184,7 +190,7 @@ export async function updateVehicle(formData: FormData) {
     .eq("dealer_id", dealershipId);
 
   if (error) {
-    redirect(`/dashboard/inventory/${id}?error=${encodeURIComponent(error.message)}`);
+    redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(error.message)}`);
   }
 
   const { count } = await supabase
@@ -195,7 +201,7 @@ export async function updateVehicle(formData: FormData) {
 
   if (count === 0) {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         "Vehicle update was blocked or the record no longer exists.",
       )}`,
     );
@@ -203,7 +209,7 @@ export async function updateVehicle(formData: FormData) {
 
   revalidatePath("/dashboard/inventory");
   revalidatePath(`/dashboard/inventory/${id}`);
-  redirect("/dashboard/inventory");
+  redirect(returnTo);
 }
 
 export async function toggleVehicleFeatured(formData: FormData) {
@@ -245,6 +251,7 @@ export async function deleteVehicle(formData: FormData) {
   const { supabase, dealershipId } = await getDealershipId();
 
   const id = parseVehicleId(formData);
+  const returnTo = parseInventoryReturnTo(formData);
   const confirmText = String(formData.get("confirmText") ?? "").trim().toLowerCase();
 
   if (!id) {
@@ -253,7 +260,7 @@ export async function deleteVehicle(formData: FormData) {
 
   if (confirmText !== "confirm") {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         "Type confirm to delete this vehicle.",
       )}`,
     );
@@ -293,18 +300,19 @@ export async function deleteVehicle(formData: FormData) {
   }
 
   revalidatePath("/dashboard/inventory");
-  redirect("/dashboard/inventory");
+  redirect(returnTo);
 }
 
 export async function deleteVehiclePhoto(formData: FormData) {
-  const { supabase, dealershipId } = await getDealershipId();
+  const { supabase, dealershipId, dealershipSlug } = await getDealershipId();
 
   const id = parseVehicleId(formData);
+  const returnTo = parseInventoryReturnTo(formData);
   const imageUrl = String(formData.get("imageUrl") ?? "").trim();
 
   if (!id || !imageUrl) {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         "Photo deletion requires a vehicle and image url.",
       )}`,
     );
@@ -315,7 +323,7 @@ export async function deleteVehiclePhoto(formData: FormData) {
 
   if (!currentImages.includes(imageUrl)) {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         "Photo was not found on this vehicle.",
       )}`,
     );
@@ -325,7 +333,7 @@ export async function deleteVehiclePhoto(formData: FormData) {
 
   if (!storagePath) {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         "Photo url could not be mapped to storage.",
       )}`,
     );
@@ -336,7 +344,7 @@ export async function deleteVehiclePhoto(formData: FormData) {
     .remove([storagePath]);
 
   if (removeError) {
-    redirect(`/dashboard/inventory/${id}?error=${encodeURIComponent(removeError.message)}`);
+    redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(removeError.message)}`);
   }
 
   const { error: updateError } = await supabase
@@ -348,7 +356,7 @@ export async function deleteVehiclePhoto(formData: FormData) {
     .eq("dealer_id", dealershipId);
 
   if (updateError) {
-    redirect(`/dashboard/inventory/${id}?error=${encodeURIComponent(updateError.message)}`);
+    redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(updateError.message)}`);
   }
 
   const { count: deleteUpdateCount } = await supabase
@@ -360,7 +368,7 @@ export async function deleteVehiclePhoto(formData: FormData) {
 
   if (deleteUpdateCount) {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         "Photo file was deleted, but the vehicle record still references it.",
       )}`,
     );
@@ -368,18 +376,109 @@ export async function deleteVehiclePhoto(formData: FormData) {
 
   revalidatePath(`/dashboard/inventory/${id}`);
   revalidatePath("/dashboard/inventory");
-  redirect(`/dashboard/inventory/${id}`);
+  if (dealershipSlug) {
+    revalidatePath(`/${dealershipSlug}`);
+    revalidatePath(`/${dealershipSlug}/inventory`);
+    revalidatePath(`/${dealershipSlug}/inventory/${encodeURIComponent(vehicle.vin)}`);
+  }
+  redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}`);
+}
+
+export async function deleteAllVehiclePhotos(formData: FormData) {
+  const { supabase, dealershipId, dealershipSlug } = await getDealershipId();
+
+  const id = parseVehicleId(formData);
+  const returnTo = parseInventoryReturnTo(formData);
+  const confirmText = String(formData.get("confirmText") ?? "").trim().toLowerCase();
+
+  if (!id) {
+    redirect(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
+        "Bulk photo deletion requires a vehicle id.",
+      )}`,
+    );
+  }
+
+  if (confirmText !== "confirm") {
+    redirect(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
+        "Type confirm to delete all vehicle photos.",
+      )}`,
+    );
+  }
+
+  const vehicle = await getOwnedVehicle(supabase, dealershipId, id);
+  const currentImages = Array.isArray(vehicle.images) ? vehicle.images.filter(Boolean) : [];
+
+  if (currentImages.length === 0) {
+    redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}`);
+  }
+
+  const storagePaths = currentImages
+    .map((imageUrl) => getStoragePathFromPublicUrl(imageUrl))
+    .filter((path): path is string => Boolean(path));
+
+  if (storagePaths.length !== currentImages.length) {
+    redirect(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
+        "One or more photo urls could not be mapped to storage.",
+      )}`,
+    );
+  }
+
+  const { error: removeError } = await supabase.storage
+    .from("vehicle-photos")
+    .remove(storagePaths);
+
+  if (removeError) {
+    redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(removeError.message)}`);
+  }
+
+  const { error: updateError } = await supabase
+    .from("inventory")
+    .update({ images: [] })
+    .eq("id", id)
+    .eq("dealer_id", dealershipId);
+
+  if (updateError) {
+    redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(updateError.message)}`);
+  }
+
+  const { data: remainingVehicle, error: remainingVehicleError } = await supabase
+    .from("inventory")
+    .select("images")
+    .eq("id", id)
+    .eq("dealer_id", dealershipId)
+    .single();
+
+  if (remainingVehicleError || (Array.isArray(remainingVehicle?.images) && remainingVehicle.images.length > 0)) {
+    redirect(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
+        "Photo files were deleted, but the vehicle record still references images.",
+      )}`,
+    );
+  }
+
+  revalidatePath(`/dashboard/inventory/${id}`);
+  revalidatePath("/dashboard/inventory");
+  if (dealershipSlug) {
+    revalidatePath(`/${dealershipSlug}`);
+    revalidatePath(`/${dealershipSlug}/inventory`);
+    revalidatePath(`/${dealershipSlug}/inventory/${encodeURIComponent(vehicle.vin)}`);
+  }
+  redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}`);
 }
 
 export async function setVehiclePrimaryPhoto(formData: FormData) {
   const { supabase, dealershipId, dealershipSlug } = await getDealershipId();
 
   const id = parseVehicleId(formData);
+  const returnTo = parseInventoryReturnTo(formData);
   const imageUrl = String(formData.get("imageUrl") ?? "").trim();
 
   if (!id || !imageUrl) {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         "Primary photo update requires a vehicle and image url.",
       )}`,
     );
@@ -390,14 +489,14 @@ export async function setVehiclePrimaryPhoto(formData: FormData) {
 
   if (!currentImages.includes(imageUrl)) {
     redirect(
-      `/dashboard/inventory/${id}?error=${encodeURIComponent(
+      `/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(
         "Photo was not found on this vehicle.",
       )}`,
     );
   }
 
   if (currentImages[0] === imageUrl) {
-    redirect(`/dashboard/inventory/${id}`);
+    redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
   const nextImages = [
@@ -412,7 +511,7 @@ export async function setVehiclePrimaryPhoto(formData: FormData) {
     .eq("dealer_id", dealershipId);
 
   if (updateError) {
-    redirect(`/dashboard/inventory/${id}?error=${encodeURIComponent(updateError.message)}`);
+    redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}&error=${encodeURIComponent(updateError.message)}`);
   }
 
   revalidatePath(`/dashboard/inventory/${id}`);
@@ -422,5 +521,5 @@ export async function setVehiclePrimaryPhoto(formData: FormData) {
     revalidatePath(`/${dealershipSlug}/inventory`);
     revalidatePath(`/${dealershipSlug}/inventory/${encodeURIComponent(vehicle.vin)}`);
   }
-  redirect(`/dashboard/inventory/${id}`);
+  redirect(`/dashboard/inventory/${id}?returnTo=${encodeURIComponent(returnTo)}`);
 }

@@ -4,6 +4,7 @@ import {
   formatBatteryCapacity,
   formatBatteryHealth,
   formatCurrency,
+  getDealerInventoryFacets,
   formatEfficiencyLabel,
   formatEvRange,
   formatVehicleHistorySummary,
@@ -12,7 +13,14 @@ import {
   getDealershipBySlug,
   getDealerInventory,
   getVehicleCardImage,
+  inventoryPageSize,
   isElectricVehicle,
+  normalizeInventoryEvOnly,
+  normalizeInventoryMake,
+  normalizeInventoryMaxPrice,
+  normalizeInventoryPage,
+  normalizeInventoryQuery,
+  normalizeInventorySort,
 } from "../../storefront-data";
 import { StoreTopbar } from "../store-topbar";
 import Image from "next/image";
@@ -21,15 +29,73 @@ type DealerInventoryPageProps = {
   params: Promise<{
     dealerSlug: string;
   }>;
+  searchParams: Promise<{
+    q?: string;
+    make?: string;
+    maxPrice?: string;
+    ev?: string;
+    sort?: string;
+    page?: string;
+  }>;
 };
 
 export default async function DealerInventoryPage({
   params,
+  searchParams,
 }: DealerInventoryPageProps) {
   const { dealerSlug } = await params;
+  const { sort, page, q, make, maxPrice, ev } = await searchParams;
+  const activeSort = normalizeInventorySort(sort);
+  const currentPage = normalizeInventoryPage(page);
+  const activeQuery = normalizeInventoryQuery(q);
+  const activeMake = normalizeInventoryMake(make);
+  const activeMaxPrice = normalizeInventoryMaxPrice(maxPrice);
+  const activeEvOnly = normalizeInventoryEvOnly(ev);
   const dealership = await getDealershipBySlug(dealerSlug);
-  const inventory = await getDealerInventory(dealership.id);
+  const [inventoryResult, inventoryFacets] = await Promise.all([
+    getDealerInventory(dealership.id, activeSort, currentPage, {
+      query: activeQuery,
+      make: activeMake,
+      maxPrice: activeMaxPrice,
+      evOnly: activeEvOnly,
+    }),
+    getDealerInventoryFacets(dealership.id),
+  ]);
+  const { vehicles: inventory, totalCount } = inventoryResult;
   const brandStyle = getBrandThemeStyle(dealership);
+  const totalPages = Math.max(1, Math.ceil(totalCount / inventoryPageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const pageStart = totalCount === 0 ? 0 : (safeCurrentPage - 1) * inventoryPageSize + 1;
+  const pageEnd = totalCount === 0 ? 0 : Math.min(pageStart + inventory.length - 1, totalCount);
+  const hasPreviousPage = safeCurrentPage > 1;
+  const hasNextPage = safeCurrentPage < totalPages;
+  const hasActiveFilters = Boolean(
+    activeQuery || activeMake || activeMaxPrice !== null || activeEvOnly || activeSort !== "newest",
+  );
+  const buildInventoryHref = (nextPage: number) => {
+    const params = new URLSearchParams();
+    if (activeQuery) {
+      params.set("q", activeQuery);
+    }
+    if (activeMake) {
+      params.set("make", activeMake);
+    }
+    if (activeMaxPrice !== null) {
+      params.set("maxPrice", String(activeMaxPrice));
+    }
+    if (activeEvOnly) {
+      params.set("ev", "1");
+    }
+    if (activeSort !== "newest") {
+      params.set("sort", activeSort);
+    }
+    if (nextPage > 1) {
+      params.set("page", String(nextPage));
+    }
+    const serialized = params.toString();
+    return serialized ? `/${dealerSlug}/inventory?${serialized}` : `/${dealerSlug}/inventory`;
+  };
+  const currentInventoryHref = buildInventoryHref(safeCurrentPage);
 
   return (
     <main className="store-shell" style={brandStyle}>
@@ -39,15 +105,118 @@ export default async function DealerInventoryPage({
         <div className="store-section-header">
           <div>
             <p className="store-section-copy">
-              {inventory.length} {inventory.length === 1 ? "listing" : "listings"}
+              Showing {pageStart}-{pageEnd} of {totalCount}{" "}
+              {totalCount === 1 ? "listing" : "listings"}
             </p>
           </div>
         </div>
 
+        <details className="store-inventory-disclosure" open={hasActiveFilters}>
+          <summary className="store-inventory-disclosure-summary">
+            <span>Filter &amp; sort</span>
+            {hasActiveFilters ? (
+              <span className="store-inventory-disclosure-state">Active</span>
+            ) : null}
+          </summary>
+
+          <form className="store-inventory-filters">
+            <div className="store-inventory-filter-group store-inventory-filter-group--search">
+              <label className="store-sort-label" htmlFor="inventory-query">
+                Search
+              </label>
+              <input
+                id="inventory-query"
+                name="q"
+                defaultValue={activeQuery}
+                placeholder="Search make, model, VIN, trim"
+                className="store-inventory-input"
+              />
+            </div>
+
+            <div className="store-inventory-filter-group">
+              <label className="store-sort-label" htmlFor="inventory-make">
+                Make
+              </label>
+              <select
+                id="inventory-make"
+                name="make"
+                defaultValue={activeMake}
+                className="store-sort-select"
+              >
+                <option value="">All makes</option>
+                {inventoryFacets.makes.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="store-inventory-filter-group">
+              <label className="store-sort-label" htmlFor="inventory-max-price">
+                Max price
+              </label>
+              <input
+                id="inventory-max-price"
+                name="maxPrice"
+                type="number"
+                min="0"
+                step="1000"
+                defaultValue={activeMaxPrice ?? ""}
+                placeholder="Any price"
+                className="store-inventory-input"
+              />
+            </div>
+
+            <div className="store-inventory-filter-group">
+              <label className="store-sort-label" htmlFor="inventory-sort">
+                Sort
+              </label>
+              <select
+                id="inventory-sort"
+                name="sort"
+                defaultValue={activeSort}
+                className="store-sort-select"
+              >
+                <option value="newest">Newest arrivals</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="year_desc">Year: Newest First</option>
+                <option value="mileage_asc">Mileage: Low to High</option>
+              </select>
+            </div>
+
+            <label className="store-inventory-toggle">
+              <input
+                type="checkbox"
+                name="ev"
+                value="1"
+                defaultChecked={activeEvOnly}
+              />
+              <span>Electric only</span>
+            </label>
+
+            <div className="store-inventory-filter-actions">
+              <button type="submit" className="store-button store-button--accent">
+                Apply
+              </button>
+              {hasActiveFilters ? (
+                <Link href={`/${dealerSlug}/inventory`} className="store-button store-button--ghost">
+                  Reset
+                </Link>
+              ) : null}
+            </div>
+          </form>
+        </details>
+
         {inventory.length > 0 ? (
           <div className="store-grid">
-            {inventory.map((vehicle) => {
-              const vehicleHref = `/${dealerSlug}/inventory/${encodeURIComponent(vehicle.vin)}`;
+            {inventory.map((vehicle, index) => {
+              const vehicleAnchorId = `vehicle-${vehicle.id}`;
+              const returnTo = `${currentInventoryHref}#${vehicleAnchorId}`;
+              const detailParams = new URLSearchParams();
+              detailParams.set("returnTo", returnTo);
+              const vehicleHref = `/${dealerSlug}/inventory/${encodeURIComponent(vehicle.vin)}?${detailParams.toString()}`;
               const imageUrl = getVehicleCardImage(vehicle.images?.[0]);
               const vehicleSubtitle = [vehicle.trim, vehicle.transmission].filter(Boolean).join(" ");
               const vehicleTitle = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
@@ -73,6 +242,7 @@ export default async function DealerInventoryPage({
               return (
                 <article
                   key={vehicle.id}
+                  id={vehicleAnchorId}
                   className={`vehicle-card vehicle-card--listing ${isEvCard ? "vehicle-card--ev" : ""}`}
                 >
                   <div className="vehicle-card-media">
@@ -84,6 +254,7 @@ export default async function DealerInventoryPage({
                           width={960}
                           height={720}
                           className="vehicle-card-image"
+                          loading={index === 0 ? "eager" : undefined}
                         />
                       </Link>
                     ) : null}
@@ -141,9 +312,39 @@ export default async function DealerInventoryPage({
           </div>
         ) : (
           <div className="store-empty">
-            No active inventory is published for this dealership yet.
+            {hasActiveFilters
+              ? "No vehicles matched the current filters."
+              : "No active inventory is published for this dealership yet."}
           </div>
         )}
+
+        {totalCount > inventoryPageSize ? (
+          <div className="store-pagination">
+            {hasPreviousPage ? (
+              <Link
+                href={buildInventoryHref(safeCurrentPage - 1)}
+                className="store-button store-button--accent store-pagination-link"
+              >
+                Previous
+              </Link>
+            ) : (
+              <span className="store-pagination-spacer" aria-hidden="true" />
+            )}
+            <p className="store-pagination-copy">
+              Page {safeCurrentPage} of {totalPages}
+            </p>
+            {hasNextPage ? (
+              <Link
+                href={buildInventoryHref(safeCurrentPage + 1)}
+                className="store-button store-button--accent store-pagination-link"
+              >
+                Next
+              </Link>
+            ) : (
+              <span className="store-pagination-spacer" aria-hidden="true" />
+            )}
+          </div>
+        ) : null}
       </section>
     </main>
   );

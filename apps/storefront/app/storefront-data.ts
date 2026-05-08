@@ -51,6 +51,7 @@ export type InventoryVehicle = {
   make: string;
   model: string;
   year: number;
+  received_at: string | null;
   trim: string | null;
   price: number | null;
   mileage: number | null;
@@ -76,6 +77,83 @@ export type InventoryVehicle = {
   battery_capacity_kwh: number | null;
   battery_health_percent: number | null;
 };
+
+export const inventorySortOptions = [
+  "newest",
+  "price_asc",
+  "price_desc",
+  "year_desc",
+  "mileage_asc",
+] as const;
+
+export type InventorySortOption = (typeof inventorySortOptions)[number];
+export const inventoryPageSize = 12;
+export type DealerInventoryFilters = {
+  query: string;
+  make: string;
+  maxPrice: number | null;
+  evOnly: boolean;
+};
+
+type DealerInventoryFacets = {
+  makes: string[];
+};
+
+export function normalizeInventorySort(value: string | null | undefined): InventorySortOption {
+  if (value && inventorySortOptions.includes(value as InventorySortOption)) {
+    return value as InventorySortOption;
+  }
+
+  return "newest";
+}
+
+export function getInventorySortLabel(sort: InventorySortOption) {
+  switch (sort) {
+    case "price_asc":
+      return "Price: Low to High";
+    case "price_desc":
+      return "Price: High to Low";
+    case "year_desc":
+      return "Year: Newest First";
+    case "mileage_asc":
+      return "Mileage: Low to High";
+    case "newest":
+    default:
+      return "Newest arrivals";
+  }
+}
+
+export function normalizeInventoryPage(value: string | null | undefined) {
+  const parsedValue = Number(value);
+
+  if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
+    return 1;
+  }
+
+  return Math.min(Math.floor(parsedValue), 999);
+}
+
+export function normalizeInventoryQuery(value: string | null | undefined) {
+  return typeof value === "string" ? value.trim().slice(0, 100) : "";
+}
+
+export function normalizeInventoryMake(value: string | null | undefined) {
+  return typeof value === "string" ? value.trim().slice(0, 40) : "";
+}
+
+export function normalizeInventoryMaxPrice(value: string | null | undefined) {
+  const parsedValue = Number(value);
+
+  if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
+    return null;
+  }
+
+  return Math.min(Math.floor(parsedValue), 1_000_000);
+}
+
+export function normalizeInventoryEvOnly(value: string | null | undefined) {
+  return value === "1" || value === "true" || value === "on";
+}
 
 export async function getDealershipBySlug(slug: string): Promise<Dealership> {
   const { data, error } = await supabase
@@ -215,26 +293,142 @@ export function formatWeeklyHours(hours: Record<StorefrontDayKey, StorefrontHour
   return ranges;
 }
 
-export async function getDealerInventory(dealerId: string): Promise<InventoryVehicle[]> {
-  const { data, error } = await supabase
-    .from("inventory")
-    .select(
-      "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent",
-    )
-    .eq("dealer_id", dealerId)
-    .in("status", ["available", "pending"])
-    .order("created_at", { ascending: false });
+type DealerInventoryResult = {
+  vehicles: InventoryVehicle[];
+  totalCount: number;
+};
 
-  if (error || !data) {
-    return [];
+export async function getDealerInventoryCount(dealerId: string) {
+  const { count, error } = await supabase
+    .from("inventory")
+    .select("id", { count: "exact", head: true })
+    .eq("dealer_id", dealerId)
+    .in("status", ["available", "pending"]);
+
+  if (error) {
+    return 0;
   }
 
-  return data;
+  return count ?? 0;
+}
+
+export async function getDealerInventoryFacets(dealerId: string): Promise<DealerInventoryFacets> {
+  const { data, error } = await supabase
+    .from("inventory")
+    .select("make")
+    .eq("dealer_id", dealerId)
+    .in("status", ["available", "pending"]);
+
+  if (error || !data) {
+    return { makes: [] };
+  }
+
+  const makes = Array.from(
+    new Set(
+      data
+        .map((entry) => (typeof entry.make === "string" ? entry.make.trim() : ""))
+        .filter(Boolean),
+    ),
+  ).sort((left, right) => left.localeCompare(right));
+
+  return { makes };
+}
+
+export async function getDealerInventory(
+  dealerId: string,
+  sort: InventorySortOption = "newest",
+  page = 1,
+  filters: DealerInventoryFilters = {
+    query: "",
+    make: "",
+    maxPrice: null,
+    evOnly: false,
+  },
+): Promise<DealerInventoryResult> {
+  const selection =
+    "id, vin, make, model, year, received_at, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent";
+
+  let query = supabase
+    .from("inventory")
+    .select(selection, { count: "exact" })
+    .eq("dealer_id", dealerId)
+    .in("status", ["available", "pending"]);
+
+  if (filters.query) {
+    const escapedQuery = filters.query.replace(/[%_,]/g, "");
+    query = query.or(
+      [
+        `vin.ilike.%${escapedQuery}%`,
+        `make.ilike.%${escapedQuery}%`,
+        `model.ilike.%${escapedQuery}%`,
+        `trim.ilike.%${escapedQuery}%`,
+        `stock_number.ilike.%${escapedQuery}%`,
+      ].join(","),
+    );
+  }
+
+  if (filters.make) {
+    query = query.eq("make", filters.make);
+  }
+
+  if (filters.maxPrice !== null) {
+    query = query.lte("price", filters.maxPrice);
+  }
+
+  if (filters.evOnly) {
+    query = query.eq("is_electric", true);
+  }
+
+  switch (sort) {
+    case "price_asc":
+      query = query
+        .order("price", { ascending: true, nullsFirst: false })
+        .order("received_at", { ascending: false, nullsFirst: false });
+      break;
+    case "price_desc":
+      query = query
+        .order("price", { ascending: false, nullsFirst: false })
+        .order("received_at", { ascending: false, nullsFirst: false });
+      break;
+    case "year_desc":
+      query = query
+        .order("year", { ascending: false })
+        .order("received_at", { ascending: false, nullsFirst: false });
+      break;
+    case "mileage_asc":
+      query = query
+        .order("mileage", { ascending: true, nullsFirst: false })
+        .order("received_at", { ascending: false, nullsFirst: false });
+      break;
+    case "newest":
+    default:
+      query = query
+        .order("received_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false });
+      break;
+  }
+
+  const normalizedPage = Math.max(page, 1);
+  const rangeStart = (normalizedPage - 1) * inventoryPageSize;
+  const rangeEnd = rangeStart + inventoryPageSize - 1;
+  const { data, error, count } = await query.range(rangeStart, rangeEnd);
+
+  if (error || !data) {
+    return {
+      vehicles: [],
+      totalCount: 0,
+    };
+  }
+
+  return {
+    vehicles: data,
+    totalCount: count ?? data.length,
+  };
 }
 
 export async function getDealerFeaturedInventory(dealerId: string): Promise<InventoryVehicle[]> {
   const featuredSelection =
-    "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent";
+    "id, vin, make, model, year, received_at, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent";
 
   const { data: featured, error: featuredError } = await supabase
     .from("inventory")
@@ -272,7 +466,7 @@ export async function getDealerVehicleByVin(
   const { data, error } = await supabase
     .from("inventory")
     .select(
-      "id, vin, make, model, year, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent",
+      "id, vin, make, model, year, received_at, trim, price, mileage, accident_count, owner_count, usage_type, exterior_color, interior_color, transmission, drivetrain, fuel_economy, history_report_url, history_provider_id, engine, horsepower, description, status, images, stock_number, is_featured, is_electric, ev_range_miles, battery_capacity_kwh, battery_health_percent",
     )
     .eq("dealer_id", dealerId)
     .in("status", ["available", "pending"])

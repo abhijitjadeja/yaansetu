@@ -20,6 +20,13 @@ import { createClient } from "@/utils/supabase/client";
 
 import { buildPhotoPath, getStoragePathFromPublicUrl } from "../photo-path";
 import { generateVehicleDescription } from "../ai-actions";
+import {
+  InventoryEditorBackLink,
+  InventoryEditorCard,
+  InventoryEditorHeader,
+  InventoryEditorHelperText,
+  InventoryEditorStepLabel,
+} from "../editor-shell";
 import { saveVehicle } from "./actions";
 
 type NewVehicleFormProps = {
@@ -278,28 +285,20 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
 
   return (
     <div className="mx-auto max-w-4xl animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <Link
-        href="/dashboard/inventory"
-        className="group mb-6 flex items-center gap-2 text-slate-500 transition-colors hover:text-blue-600"
-      >
-        <ChevronLeft size={18} className="transition-transform group-hover:-translate-x-1" />
-        <span className="text-sm font-medium">Back to Inventory</span>
-      </Link>
-
-      <header className="mb-10">
-        <h1 className="text-3xl font-black tracking-tight text-slate-900">Add Vehicle</h1>
-        <p className="mt-2 text-lg text-slate-500">
-          Decode a VIN, upload your gallery, and publish the vehicle in one pass.
-        </p>
-      </header>
+      <InventoryEditorBackLink />
+      <InventoryEditorHeader
+        eyebrow="Inventory Editor"
+        title="Add Vehicle"
+        description="Decode a VIN, upload your gallery, and publish the vehicle in one pass."
+      />
 
       <form onSubmit={handleSave} className="space-y-6">
-        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/50">
+        <InventoryEditorCard>
           <div className="space-y-6">
             <div>
-              <label className="mb-3 block text-[11px] font-bold uppercase tracking-widest text-blue-600">
+              <InventoryEditorStepLabel accent>
                 Step 1: Vehicle Identification (VIN)
-              </label>
+              </InventoryEditorStepLabel>
               <div className="relative">
                 <input
                   value={vin}
@@ -338,9 +337,9 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
             <hr className="border-slate-100" />
 
             <div>
-              <label className="mb-4 block text-[11px] font-bold uppercase tracking-widest text-slate-400">
+              <InventoryEditorStepLabel className="mb-4">
                 Step 2: Verify Details
-              </label>
+              </InventoryEditorStepLabel>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
                 <div className="space-y-2">
                   <p className="text-[10px] font-bold uppercase text-slate-400">Year</p>
@@ -373,9 +372,9 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
             </div>
 
             <div className="pt-4">
-              <label className="mb-3 block text-[11px] font-bold uppercase tracking-widest text-slate-400">
+              <InventoryEditorStepLabel>
                 Step 3: Set Pricing
-              </label>
+              </InventoryEditorStepLabel>
               <div className="relative">
                 <span className="absolute left-5 top-4 text-xl font-bold text-slate-400">$</span>
                 <input
@@ -392,9 +391,9 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
             </div>
 
             <div className="pt-4">
-              <label className="mb-4 block text-[11px] font-bold uppercase tracking-widest text-slate-400">
+              <InventoryEditorStepLabel className="mb-4">
                 Step 4: Add Details
-              </label>
+              </InventoryEditorStepLabel>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div className="space-y-2">
                   <p className="text-[10px] font-bold uppercase text-slate-400">Mileage</p>
@@ -796,9 +795,9 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
             </div>
 
             <div className="pt-4">
-              <label className="mb-3 block text-[11px] font-bold uppercase tracking-widest text-slate-400">
+              <InventoryEditorStepLabel>
                 Step 5: Add Photos
-              </label>
+              </InventoryEditorStepLabel>
               <div className="rounded-[1.75rem] border border-slate-200 bg-slate-50 p-5">
                 <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                   <div>
@@ -928,11 +927,11 @@ export function NewVehicleForm({ dealershipId }: NewVehicleFormProps) {
                 )}
               </button>
             </div>
-            <p className="mt-4 text-center text-xs text-slate-400">
+            <InventoryEditorHelperText>
               Save as draft to keep the vehicle hidden, or publish when it is ready for the storefront.
-            </p>
+            </InventoryEditorHelperText>
           </div>
-        </div>
+        </InventoryEditorCard>
       </form>
     </div>
   );

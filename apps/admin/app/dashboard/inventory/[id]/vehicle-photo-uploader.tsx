@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -20,14 +20,11 @@ export function VehiclePhotoUploader({
   vehicleId,
   vin,
 }: VehiclePhotoUploaderProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [error, setError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
 
-  const handleUpload = async () => {
-    const files = fileInputRef.current?.files;
-
+  const uploadPhotos = async (files: FileList | null) => {
     if (!files || files.length === 0) {
       setError("Select at least one photo to upload.");
       return;
@@ -92,38 +89,42 @@ export function VehiclePhotoUploader({
       return;
     }
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-
     setIsUploading(false);
     router.refresh();
   };
 
   return (
     <div className="mt-6 space-y-4">
-      <div className="space-y-2">
-        <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
-          Add Photos
+      <div className="flex flex-col gap-4 rounded-[1.75rem] border border-slate-200 bg-slate-50 p-5 md:flex-row md:items-center md:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">
+            Upload gallery images for this vehicle
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            Choose photos once and upload starts immediately.
+          </p>
+        </div>
+        <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 font-bold text-white transition-colors hover:bg-blue-700">
+          {isUploading ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Upload size={18} />
+          )}
+          {isUploading ? "Uploading Photos..." : "Add Photos"}
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            disabled={isUploading}
+            onChange={(event) => {
+              void uploadPhotos(event.target.files);
+              event.target.value = "";
+            }}
+          />
         </label>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="block w-full rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-600"
-        />
       </div>
       {error ? <p className="text-sm font-medium text-rose-600">{error}</p> : null}
-      <button
-        type="button"
-        onClick={() => void handleUpload()}
-        disabled={isUploading}
-        className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 font-bold text-white transition-colors hover:bg-blue-700 disabled:bg-slate-200"
-      >
-        {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
-        Upload Photos
-      </button>
     </div>
   );
 }

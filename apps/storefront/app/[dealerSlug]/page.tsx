@@ -13,8 +13,8 @@ import {
   getAddressMapHref,
   getBrandThemeStyle,
   getDealershipBySlug,
+  getDealerInventoryCount,
   getDealerFeaturedInventory,
-  getDealerInventory,
   getPhoneHref,
   getVehicleCardImage,
   isElectricVehicle,
@@ -29,8 +29,10 @@ type DealerHomePageProps = {
 export default async function DealerHomePage({ params }: DealerHomePageProps) {
   const { dealerSlug } = await params;
   const dealership = await getDealershipBySlug(dealerSlug);
-  const inventory = await getDealerInventory(dealership.id);
-  const featured = await getDealerFeaturedInventory(dealership.id);
+  const [inventoryCount, featured] = await Promise.all([
+    getDealerInventoryCount(dealership.id),
+    getDealerFeaturedInventory(dealership.id),
+  ]);
   const brandStyle = getBrandThemeStyle(dealership);
   const storeInformation = dealership.business_settings.store_information.trim();
   const aboutCopy = storeInformation
@@ -52,6 +54,7 @@ export default async function DealerHomePage({ params }: DealerHomePageProps) {
                     width={1200}
                     height={400}
                     className="store-hero-logo-banner-image"
+                    loading="eager"
                   />
                 </div>
               ) : null}
@@ -61,7 +64,7 @@ export default async function DealerHomePage({ params }: DealerHomePageProps) {
               </p>
               <div className="store-actions">
                 <Link href={`/${dealerSlug}/inventory`} className="store-button store-button--solid">
-                  Browse Inventory ({inventory.length})
+                  Browse Inventory ({inventoryCount})
                 </Link>
                 <Link href="#featured" className="store-button store-button--secondary">
                   Featured Vehicles
@@ -123,7 +126,7 @@ export default async function DealerHomePage({ params }: DealerHomePageProps) {
 
         {featured.length > 0 ? (
           <div className="store-grid">
-            {featured.map((vehicle) => {
+            {featured.map((vehicle, index) => {
               const vehicleHref = `/${dealerSlug}/inventory/${encodeURIComponent(vehicle.vin)}`;
               const imageUrl = getVehicleCardImage(vehicle.images?.[0]);
               const vehicleSubtitle = [vehicle.trim, vehicle.transmission].filter(Boolean).join(" ");
@@ -159,6 +162,7 @@ export default async function DealerHomePage({ params }: DealerHomePageProps) {
                           width={960}
                           height={720}
                           className="vehicle-card-image"
+                          loading={index === 0 ? "eager" : undefined}
                         />
                       </Link>
                     ) : null}

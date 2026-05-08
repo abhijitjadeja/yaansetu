@@ -23,6 +23,9 @@ type VehicleDetailPageProps = {
     dealerSlug: string;
     vin: string;
   }>;
+  searchParams: Promise<{
+    returnTo?: string;
+  }>;
 };
 
 function formatNumber(value: number) {
@@ -61,13 +64,18 @@ function BatteryIcon() {
   );
 }
 
-export default async function VehicleDetailPage({ params }: VehicleDetailPageProps) {
+export default async function VehicleDetailPage({ params, searchParams }: VehicleDetailPageProps) {
   const { dealerSlug, vin } = await params;
+  const { returnTo } = await searchParams;
   const dealership = await getDealershipBySlug(dealerSlug);
   const vehicle = await getDealerVehicleByVin(dealership.id, vin);
   const gallery = Array.isArray(vehicle.images) ? vehicle.images : [];
   const brandStyle = getBrandThemeStyle(dealership);
   const historyProvider = getHistoryProviderAsset(vehicle.history_provider_id);
+  const inventoryReturnHref =
+    typeof returnTo === "string" && returnTo.startsWith(`/${dealerSlug}/inventory`)
+      ? returnTo
+      : `/${dealerSlug}/inventory`;
   const vehicleTitle = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
   const evRangeMiles = toFiniteNumber(vehicle.ev_range_miles);
   const batteryCapacityKwh = toFiniteNumber(vehicle.battery_capacity_kwh);
@@ -197,8 +205,8 @@ export default async function VehicleDetailPage({ params }: VehicleDetailPagePro
                 <span>View {historyProvider.label} Report</span>
               </a>
             ) : null}
-            <Link href={`/${dealerSlug}/inventory`} className="store-button" style={{ background: "var(--brand-soft)", color: "var(--brand-strong)" }}>
-              More inventory
+            <Link href={inventoryReturnHref} className="store-button" style={{ background: "var(--brand-soft)", color: "var(--brand-strong)" }}>
+              Back to inventory
             </Link>
           </div>
 

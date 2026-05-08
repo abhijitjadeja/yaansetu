@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { getVehicleImageUrl } from "@repo/db";
 
@@ -33,16 +33,64 @@ export function VehicleCarousel({ imageUrls, alt }: VehicleCarouselProps) {
     [imageUrls],
   );
   const [activeIndex, setActiveIndex] = useState(0);
+  const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   if (images.length === 0) {
     return null;
   }
 
   const activeImage = images[activeIndex]!;
+  const showPrevious = () =>
+    setActiveIndex((current) => (current === 0 ? images.length - 1 : current - 1));
+  const showNext = () =>
+    setActiveIndex((current) => (current === images.length - 1 ? 0 : current + 1));
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+
+    if (!touch) {
+      return;
+    }
+
+    touchStartXRef.current = touch.clientX;
+    touchStartYRef.current = touch.clientY;
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const startX = touchStartXRef.current;
+    const startY = touchStartYRef.current;
+    const touch = event.changedTouches[0];
+
+    touchStartXRef.current = null;
+    touchStartYRef.current = null;
+
+    if (startX === null || startY === null || !touch) {
+      return;
+    }
+
+    const deltaX = touch.clientX - startX;
+    const deltaY = touch.clientY - startY;
+
+    if (Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY)) {
+      return;
+    }
+
+    if (deltaX < 0) {
+      showNext();
+      return;
+    }
+
+    showPrevious();
+  };
 
   return (
     <div className="vehicle-gallery">
-      <div className="vehicle-gallery-main">
+      <div
+        className="vehicle-gallery-main"
+        onTouchStart={images.length > 1 ? handleTouchStart : undefined}
+        onTouchEnd={images.length > 1 ? handleTouchEnd : undefined}
+      >
         <Image
           src={activeImage.hero}
           alt={alt}
@@ -57,25 +105,17 @@ export function VehicleCarousel({ imageUrls, alt }: VehicleCarouselProps) {
               type="button"
               className="vehicle-gallery-control"
               aria-label="Previous photo"
-              onClick={() =>
-                setActiveIndex((current) =>
-                  current === 0 ? images.length - 1 : current - 1,
-                )
-              }
+              onClick={showPrevious}
             >
-              <span aria-hidden="true">←</span>
+              <span aria-hidden="true">&larr;</span>
             </button>
             <button
               type="button"
               className="vehicle-gallery-control"
               aria-label="Next photo"
-              onClick={() =>
-                setActiveIndex((current) =>
-                  current === images.length - 1 ? 0 : current + 1,
-                )
-              }
+              onClick={showNext}
             >
-              <span aria-hidden="true">→</span>
+              <span aria-hidden="true">&rarr;</span>
             </button>
           </div>
         ) : null}
