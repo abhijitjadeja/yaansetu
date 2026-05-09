@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { getVehicleImageUrl } from "@repo/db";
 
@@ -33,6 +33,7 @@ export function VehicleCarousel({ imageUrls, alt }: VehicleCarouselProps) {
     [imageUrls],
   );
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
 
@@ -45,6 +46,44 @@ export function VehicleCarousel({ imageUrls, alt }: VehicleCarouselProps) {
     setActiveIndex((current) => (current === 0 ? images.length - 1 : current - 1));
   const showNext = () =>
     setActiveIndex((current) => (current === images.length - 1 ? 0 : current + 1));
+  const openLightbox = () => setIsLightboxOpen(true);
+  const closeLightbox = () => setIsLightboxOpen(false);
+
+  useEffect(() => {
+    if (!isLightboxOpen) {
+      return;
+    }
+
+    const { body } = document;
+    const previousOverflow = body.style.overflow;
+    body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeLightbox();
+        return;
+      }
+
+      if (images.length <= 1) {
+        return;
+      }
+
+      if (event.key === "ArrowLeft") {
+        showPrevious();
+      }
+
+      if (event.key === "ArrowRight") {
+        showNext();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [images.length, isLightboxOpen]);
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     const touch = event.touches[0];
@@ -90,6 +129,16 @@ export function VehicleCarousel({ imageUrls, alt }: VehicleCarouselProps) {
         className="vehicle-gallery-main"
         onTouchStart={images.length > 1 ? handleTouchStart : undefined}
         onTouchEnd={images.length > 1 ? handleTouchEnd : undefined}
+        role="button"
+        tabIndex={0}
+        aria-label="Open photo fullscreen"
+        onClick={openLightbox}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openLightbox();
+          }
+        }}
       >
         <Image
           src={activeImage.hero}
@@ -105,7 +154,10 @@ export function VehicleCarousel({ imageUrls, alt }: VehicleCarouselProps) {
               type="button"
               className="vehicle-gallery-control"
               aria-label="Previous photo"
-              onClick={showPrevious}
+              onClick={(event) => {
+                event.stopPropagation();
+                showPrevious();
+              }}
             >
               <span aria-hidden="true">&larr;</span>
             </button>
@@ -113,7 +165,10 @@ export function VehicleCarousel({ imageUrls, alt }: VehicleCarouselProps) {
               type="button"
               className="vehicle-gallery-control"
               aria-label="Next photo"
-              onClick={showNext}
+              onClick={(event) => {
+                event.stopPropagation();
+                showNext();
+              }}
             >
               <span aria-hidden="true">&rarr;</span>
             </button>
@@ -142,6 +197,69 @@ export function VehicleCarousel({ imageUrls, alt }: VehicleCarouselProps) {
               />
             </button>
           ))}
+        </div>
+      ) : null}
+
+      {isLightboxOpen ? (
+        <div
+          className="vehicle-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${alt} photo viewer`}
+          onClick={closeLightbox}
+        >
+          <div
+            className="vehicle-lightbox-inner"
+            onClick={(event) => event.stopPropagation()}
+            onTouchStart={images.length > 1 ? handleTouchStart : undefined}
+            onTouchEnd={images.length > 1 ? handleTouchEnd : undefined}
+          >
+            <button
+              type="button"
+              className="vehicle-lightbox-close"
+              aria-label="Close fullscreen photo"
+              onClick={closeLightbox}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+
+            <div className="vehicle-lightbox-frame">
+              <Image
+                src={activeImage.original}
+                alt={alt}
+                fill
+                sizes="100vw"
+                className="vehicle-lightbox-image"
+              />
+            </div>
+
+            <div className="vehicle-lightbox-footer">
+              <p className="vehicle-lightbox-count">
+                {activeIndex + 1} / {images.length}
+              </p>
+
+              {images.length > 1 ? (
+                <div className="vehicle-lightbox-controls">
+                  <button
+                    type="button"
+                    className="vehicle-gallery-control vehicle-lightbox-control"
+                    aria-label="Previous photo"
+                    onClick={showPrevious}
+                  >
+                    <span aria-hidden="true">&larr;</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="vehicle-gallery-control vehicle-lightbox-control"
+                    aria-label="Next photo"
+                    onClick={showNext}
+                  >
+                    <span aria-hidden="true">&rarr;</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

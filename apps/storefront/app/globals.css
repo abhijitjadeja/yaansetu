@@ -899,6 +899,7 @@ img {
   aspect-ratio: 4 / 3;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, var(--brand-soft) 100%);
   touch-action: pan-y;
+  cursor: zoom-in;
 }
 
 .vehicle-gallery-image {
@@ -965,6 +966,85 @@ img {
 
 .vehicle-gallery-control:hover {
   background: rgba(17, 32, 49, 0.58);
+}
+
+.vehicle-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(17, 32, 49, 0.88);
+  backdrop-filter: blur(12px);
+}
+
+.vehicle-lightbox-inner {
+  position: relative;
+  width: min(100%, 1320px);
+  max-height: 100%;
+  display: grid;
+  gap: 16px;
+}
+
+.vehicle-lightbox-frame {
+  position: relative;
+  width: 100%;
+  height: min(calc(100vh - 140px), 900px);
+  border-radius: 28px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.34);
+}
+
+.vehicle-lightbox-image {
+  object-fit: contain;
+}
+
+.vehicle-lightbox-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(17, 32, 49, 0.52);
+  color: white;
+  font: inherit;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.vehicle-lightbox-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.vehicle-lightbox-count {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.vehicle-lightbox-controls {
+  display: flex;
+  gap: 10px;
+}
+
+.vehicle-lightbox-control {
+  width: 48px;
+  height: 48px;
 }
 
 .vehicle-detail-panel {
@@ -1468,6 +1548,42 @@ img {
 
   .vehicle-price {
     font-size: 1.9rem;
+  }
+
+  .vehicle-lightbox {
+    padding: 14px;
+  }
+
+  .vehicle-lightbox-frame {
+    height: min(calc(100vh - 110px), 760px);
+    border-radius: 22px;
+  }
+
+  .vehicle-lightbox-close {
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+    font-size: 1.5rem;
+  }
+
+  .vehicle-lightbox-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vehicle-lightbox-count {
+    text-align: center;
+  }
+
+  .vehicle-lightbox-controls {
+    width: 100%;
+  }
+
+  .vehicle-lightbox-control {
+    flex: 1 1 0;
+    width: auto;
+    border-radius: 18px;
   }
 
   .vehicle-specs,
