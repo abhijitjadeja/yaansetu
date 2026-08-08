@@ -20,7 +20,7 @@ export function getVehicleImagePath(imageUrl: string) {
 
 export function getVehicleImageUrl(
   imageUrl: string,
-  options: VehicleImageOptions = {},
+  _options: VehicleImageOptions = {},
 ) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const imagePath = getVehicleImagePath(imageUrl);
@@ -29,27 +29,10 @@ export function getVehicleImageUrl(
     return imageUrl;
   }
 
-  const {
-    width = 1200,
-    height,
-    quality = 60,
-    resize = "cover",
-  } = options;
-
-  const transformedUrl = new URL(
-    `/storage/v1/render/image/public/vehicle-photos/${imagePath}`,
+  return new URL(
+    `/storage/v1/object/public/vehicle-photos/${imagePath}`,
     supabaseUrl,
-  );
-
-  transformedUrl.searchParams.set("width", String(width));
-  transformedUrl.searchParams.set("quality", String(quality));
-  transformedUrl.searchParams.set("resize", resize);
-
-  if (height) {
-    transformedUrl.searchParams.set("height", String(height));
-  }
-
-  return transformedUrl.toString();
+  ).toString();
 }
 
 export function getBrandAssetPath(assetUrl: string) {

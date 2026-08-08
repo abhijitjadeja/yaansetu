@@ -31,20 +31,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@repo/ui", "@repo/db"],
   allowedDevOrigins: ["192.168.1.152"],
   images: {
-    // Supabase already resizes vehicle images through /storage/v1/render/image.
-    // Avoid wrapping those URLs in Vercel's optimizer, which rejects mismatched
-    // runtime/build-time hosts with OPTIMIZED_EXTERNAL_IMAGE_REQUEST_UNAUTHORIZED.
-    unoptimized: true,
     remotePatterns: supabaseHostnames.flatMap((supabaseHostname) => [
       {
         protocol: "https",
         hostname: supabaseHostname,
         pathname: "/storage/v1/object/public/vehicle-photos/**",
-      },
-      {
-        protocol: "https",
-        hostname: supabaseHostname,
-        pathname: "/storage/v1/render/image/public/vehicle-photos/**",
       },
       {
         protocol: "https",
