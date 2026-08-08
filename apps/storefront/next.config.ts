@@ -1,45 +1,58 @@
 import type { NextConfig } from "next";
 
-function getSupabaseHostname() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const fallbackSupabaseHostname = "dtubvmphxqeafdkyizdb.supabase.co";
 
-  if (!supabaseUrl || supabaseUrl === "your_project_url") {
-    return undefined;
+function getSupabaseHostnames() {
+  const supabaseUrls = [
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.SUPABASE_URL,
+  ];
+
+  const hostnames = new Set<string>([fallbackSupabaseHostname]);
+
+  for (const supabaseUrl of supabaseUrls) {
+    if (!supabaseUrl || supabaseUrl === "your_project_url") {
+      continue;
+    }
+
+    try {
+      hostnames.add(new URL(supabaseUrl).hostname);
+    } catch {
+      continue;
+    }
   }
 
-  try {
-    return new URL(supabaseUrl).hostname;
-  } catch {
-    return undefined;
-  }
+  return Array.from(hostnames);
 }
 
-const supabaseHostname = getSupabaseHostname();
+const supabaseHostnames = getSupabaseHostnames();
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@repo/ui", "@repo/db"],
   allowedDevOrigins: ["192.168.1.152"],
-  images: supabaseHostname
-    ? {
-        remotePatterns: [
-          {
-            protocol: "https",
-            hostname: supabaseHostname,
-            pathname: "/storage/v1/object/public/vehicle-photos/**",
-          },
-          {
-            protocol: "https",
-            hostname: supabaseHostname,
-            pathname: "/storage/v1/render/image/public/vehicle-photos/**",
-          },
-          {
-            protocol: "https",
-            hostname: supabaseHostname,
-            pathname: "/storage/v1/object/public/brand-assets/**",
-          },
-        ],
-      }
-    : undefined,
+  images: {
+    // Supabase already resizes vehicle images through /storage/v1/render/image.
+    // Avoid wrapping those URLs in Vercel's optimizer, which rejects mismatched
+    // runtime/build-time hosts with OPTIMIZED_EXTERNAL_IMAGE_REQUEST_UNAUTHORIZED.
+    unoptimized: true,
+    remotePatterns: supabaseHostnames.flatMap((supabaseHostname) => [
+      {
+        protocol: "https",
+        hostname: supabaseHostname,
+        pathname: "/storage/v1/object/public/vehicle-photos/**",
+      },
+      {
+        protocol: "https",
+        hostname: supabaseHostname,
+        pathname: "/storage/v1/render/image/public/vehicle-photos/**",
+      },
+      {
+        protocol: "https",
+        hostname: supabaseHostname,
+        pathname: "/storage/v1/object/public/brand-assets/**",
+      },
+    ]),
+  },
 };
 
 export default nextConfig;
